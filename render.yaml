@@ -1,0 +1,34 @@
+services:
+  - type: web
+    name: paathai-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -w 2 -b 0.0.0.0:$PORT "app:create_app()"
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: FLASK_ENV
+        value: production
+      - key: ALLOW_LOCAL_AUTH
+        value: "true"
+      - key: DEMO_MODE
+        value: "false"
+      - key: APP_SECRET_KEY
+        generateValue: true
+      - key: LOCAL_JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: DATABASE_URL
+        sync: false
+
+  - type: web
+    name: paathai-admin
+    runtime: static
+    rootDir: admin
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        sync: false

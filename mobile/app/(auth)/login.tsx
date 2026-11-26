@@ -3,6 +3,7 @@ import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'rea
 import { useRouter } from 'expo-router';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { ServerConfigPanel } from '@/components/ServerConfigPanel';
 import { ErrorBanner, FormInput, PrimaryButton } from '@/design-system/components';
 import { colors, spacing, typography } from '@/design-system/tokens';
 import { paathaiApi } from '@/services/paathaiApi';
@@ -14,6 +15,7 @@ export default function LoginScreen() {
   const setSession = useAuthStore((s) => s.setSession);
   const [serverError, setServerError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [showServerConfig, setShowServerConfig] = useState(false);
 
   const { control, handleSubmit, formState: { errors } } = useForm({
     resolver: zodResolver(loginSchema),
@@ -86,6 +88,14 @@ export default function LoginScreen() {
             <Text style={styles.linkText}> Create Account</Text>
           </Pressable>
         </View>
+
+        <Pressable onPress={() => setShowServerConfig(!showServerConfig)} style={styles.serverToggle}>
+          <Text style={styles.serverToggleText}>
+            {showServerConfig ? 'Hide Server Settings' : 'Configure Backend Server URL'}
+          </Text>
+        </Pressable>
+
+        {showServerConfig ? <ServerConfigPanel onClose={() => setShowServerConfig(false)} /> : null}
       </ScrollView>
     </SafeAreaView>
   );
@@ -101,4 +111,6 @@ const styles = StyleSheet.create({
   linkText: { color: colors.primaryGreen, fontWeight: '700', fontSize: 14 },
   footerRow: { flexDirection: 'row', justifyContent: 'center', marginTop: spacing.xl },
   footerText: { color: colors.secondaryText, fontSize: 14 },
+  serverToggle: { alignItems: 'center', marginTop: spacing.lg, paddingVertical: 8 },
+  serverToggleText: { color: colors.secondaryText, fontSize: 13, fontWeight: '600', textDecorationLine: 'underline' },
 });

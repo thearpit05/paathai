@@ -3,7 +3,7 @@ import { Pressable, SafeAreaView, ScrollView, StyleSheet, Text, View } from 'rea
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import * as ImagePicker from 'expo-image-picker';
 import * as Location from 'expo-location';
-import MapView, { Marker } from 'react-native-maps';
+import { PaathaiMap } from '@/components/PaathaiMap';
 import { Card, EmptyState, ErrorBanner, FormInput, PrimaryButton, StatusBadge } from '@/design-system/components';
 import { APP_CONFIG, HAZARD_CATEGORY_LABELS } from '@/constants/config';
 import { colors, radii, spacing, typography } from '@/design-system/tokens';
@@ -78,17 +78,18 @@ export default function CrowdInsightsScreen() {
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scroll}>
         <View style={styles.mapBox}>
-          <MapView style={{ flex: 1 }} initialRegion={APP_CONFIG.defaultRegion}>
-            {reports.map((r) => (
-              <Marker
-                key={r.id}
-                coordinate={{ latitude: r.latitude, longitude: r.longitude }}
-                title={`${HAZARD_CATEGORY_LABELS[r.category] || r.category} (${r.is_verified ? 'Verified' : 'Unverified'})`}
-                description={r.description}
-                pinColor={r.is_verified ? colors.danger : colors.warning}
-              />
-            ))}
-          </MapView>
+          <PaathaiMap
+            center={{ latitude: APP_CONFIG.defaultRegion.latitude, longitude: APP_CONFIG.defaultRegion.longitude }}
+            zoom={12}
+            markers={reports.map((r) => ({
+              id: r.id,
+              latitude: r.latitude,
+              longitude: r.longitude,
+              title: `${HAZARD_CATEGORY_LABELS[r.category] || r.category} (${r.is_verified ? 'Verified' : 'Unverified'})`,
+              description: r.description,
+              color: r.is_verified ? colors.danger : colors.warning,
+            }))}
+          />
         </View>
 
         {error ? <ErrorBanner message={error} /> : null}

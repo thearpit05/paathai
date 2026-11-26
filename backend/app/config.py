@@ -5,10 +5,16 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _normalize_database_url(raw: str) -> str:
+    if raw.startswith("postgres://"):
+        return raw.replace("postgres://", "postgresql://", 1)
+    return raw
+
+
 @dataclass
 class Config:
     APP_SECRET_KEY: str = os.getenv("APP_SECRET_KEY", "dev-only-insecure-secret-change-me-32chars")
-    SQLALCHEMY_DATABASE_URI: str = os.getenv("DATABASE_URL", "sqlite:///paathai_dev.db")
+    SQLALCHEMY_DATABASE_URI: str = _normalize_database_url(os.getenv("DATABASE_URL", "sqlite:///paathai_dev.db"))
     SQLALCHEMY_TRACK_MODIFICATIONS: bool = False
 
     API_VERSION: str = os.getenv("API_VERSION", "v1")

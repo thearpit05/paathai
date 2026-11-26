@@ -13,4 +13,4 @@
 | Community Hazard Reporting | **Beta-ready** | Validation, duplicate check, voting, and admin verification work; local disk image storage used when Supabase Storage bucket creds are absent. |
 | Rewards, Ledger & Leaderboard | **Beta-ready** | Transactional DB ledger, idempotent redemption, and opt-in privacy verified in automated tests. |
 | Web Admin Console | **Beta-ready** | RBAC, moderation, SOS monitoring, and audit logs implemented. |
-| Android APK / AAB Binary | **Not yet built** | `adb`, `java`, `gradle`, and `ANDROID_HOME` are not installed on this host; `eas.json` and `app.json` are ready for EAS Build. |
+| Android APK / AAB Binary | **Ready for EAS Build (Auth Required)** | `adb`, `java`, `gradle`, and `ANDROID_HOME` are not installed locally, and `npx eas-cli whoami` reported `Not logged in`. Android native project generation (`expo prebuild --platform android`) succeeded cleanly; run `npx eas-cli login` then `npx eas-cli build --platform android --profile preview` inside `mobile/` to produce the downloadable `.apk`. |

@@ -3,6 +3,9 @@ import { APP_CONFIG } from '@/constants/config';
 
 const ACCESS_TOKEN_KEY = 'paathai_access_token';
 const REFRESH_TOKEN_KEY = 'paathai_refresh_token';
+const CUSTOM_API_URL_KEY = 'paathai_custom_api_url';
+
+let cachedApiUrl: string | null = null;
 
 export class ApiError extends Error {
   status: number;
@@ -11,6 +14,58 @@ export class ApiError extends Error {
     super(message);
     this.status = status;
     this.code = code;
+  }
+}
+
+export async function getApiBaseUrl(): Promise<string> {
+  if (cachedApiUrl) return cachedApiUrl;
+  try {
+    const saved = await SecureStore.getItemAsync(CUSTOM_API_URL_KEY);
+    if (saved && saved.trim().length > 0) {
+      cachedApiUrl = saved.trim().replace(/\/+$/, '');
+      return cachedApiUrl;
+    }
+  } catch {
+    // Fallback to env default
+  }
+  return APP_CONFIG.apiUrl.replace(/\/+$/, '');
+}
+
+export async function setApiBaseUrl(url: string | null): Promise<string> {
+  if (!url || !url.trim()) {
+    cachedApiUrl = null;
+    await SecureStore.deleteItemAsync(CUSTOM_API_URL_KEY);
+    return APP_CONFIG.apiUrl;
+  }
+  let normalized = url.trim().replace(/\/+$/, '');
+  if (!normalized.endsWith('/api/v1')) {
+    normalized = `${normalized}/api/v1`;
+  }
+  cachedApiUrl = normalized;
+  await SecureStore.setItemAsync(CUSTOM_API_URL_KEY, normalized);
+  return normalized;
+}
+
+export async function checkBackendHealth(overrideUrl?: string): Promise<{ ok: boolean; url: string; message: string }> {
+  const base = overrideUrl ? overrideUrl.trim().replace(/\/+$/, '') : await getApiBaseUrl();
+  const target = base.endsWith('/api/v1') ? `${base}/health` : `${base}/api/v1/health`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 35000);
+  try {
+    const res = await fetch(target, { signal: controller.signal });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.success) {
+      return { ok: true, url: base, message: json.message || 'Connected to PAATHAI API' };
+    }
+    return { ok: false, url: base, message: `Server returned HTTP ${res.status}` };
+  } catch (err: unknown) {
+    return {
+      ok: false,
+      url: base,
+      message: err instanceof Error && err.name === 'AbortError' ? 'Connection timed out (35s)' : 'Cannot reach PAATHAI backend server',
+    };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -32,11 +87,11 @@ export async function clearTokens(): Promise<void> {
   await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
 }
 
-async function attemptTokenRefresh(): Promise<string | null> {
+async function attemptTokenRefresh(baseUrl: string): Promise<string | null> {
   const refresh = await getRefreshToken();
   if (!refresh) return null;
 
-  const res = await fetch(`${APP_CONFIG.apiUrl}/auth/refresh`, {
+  const res = await fetch(`${baseUrl}/auth/refresh`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refresh_token: refresh }),
@@ -59,6 +114,7 @@ export async function apiRequest<T>(
   options: RequestInit & { skipAuth?: boolean } = {}
 ): Promise<T> {
   const { skipAuth = false, headers, ...rest } = options;
+  const baseUrl = await getApiBaseUrl();
   const token = skipAuth ? null : await getAccessToken();
 
   const buildHeaders = (bearer: string | null): Record<string, string> => {
@@ -72,18 +128,31 @@ export async function apiRequest<T>(
     return { ...base, ...(headers as Record<string, string> | undefined) };
   };
 
-  let response = await fetch(`${APP_CONFIG.apiUrl}${path}`, {
-    ...rest,
-    headers: buildHeaders(token),
-  });
+  const fetchWithTimeout = async (bearer: string | null) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 35000);
+    try {
+      return await fetch(`${baseUrl}${path}`, {
+        ...rest,
+        headers: buildHeaders(bearer),
+        signal: controller.signal,
+      });
+    } catch (err: unknown) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new ApiError('Server request timed out. Free cloud servers can take ~30s to wake up; please retry.', 504, 'timeout');
+      }
+      throw new ApiError(`Cannot reach server (${baseUrl}). Check internet or Server URL settings.`, 0, 'network_error');
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  let response = await fetchWithTimeout(token);
 
   if (response.status === 401 && !skipAuth) {
-    const newToken = await attemptTokenRefresh();
+    const newToken = await attemptTokenRefresh(baseUrl);
     if (newToken) {
-      response = await fetch(`${APP_CONFIG.apiUrl}${path}`, {
-        ...rest,
-        headers: buildHeaders(newToken),
-      });
+      response = await fetchWithTimeout(newToken);
     }
   }
 

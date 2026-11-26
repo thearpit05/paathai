@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { SafeAreaView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Location from 'expo-location';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import { PaathaiMap } from '@/components/PaathaiMap';
 import { Card, ErrorBanner, PrimaryButton, StatusBadge } from '@/design-system/components';
 import { colors, radii, spacing, typography } from '@/design-system/tokens';
 import { paathaiApi } from '@/services/paathaiApi';
@@ -102,24 +102,21 @@ export default function RideTrackingScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
-      <MapView
-        style={styles.map}
-        region={{
-          latitude: coords?.latitude ?? activeTrip.origin_lat,
-          longitude: coords?.longitude ?? activeTrip.origin_lng,
-          latitudeDelta: 0.025,
-          longitudeDelta: 0.025,
-        }}
-      >
-        {coords ? <Marker coordinate={coords} title="You" pinColor={colors.primaryGreen} /> : null}
-        {selectedRoute ? (
-          <Polyline
-            coordinates={selectedRoute.geometry.map(([lat, lng]) => ({ latitude: lat, longitude: lng }))}
-            strokeColor={colors.primaryGreen}
-            strokeWidth={4}
-          />
-        ) : null}
-      </MapView>
+      <View style={styles.map}>
+        <PaathaiMap
+          center={{
+            latitude: coords?.latitude ?? activeTrip.origin_lat,
+            longitude: coords?.longitude ?? activeTrip.origin_lng,
+          }}
+          zoom={15}
+          markers={[
+            ...(coords ? [{ id: 'me', latitude: coords.latitude, longitude: coords.longitude, title: 'You', color: colors.primaryGreen }] : []),
+            { id: 'dest', latitude: activeTrip.dest_lat, longitude: activeTrip.dest_lng, title: activeTrip.dest_name || 'Destination', color: colors.navyBlue },
+          ]}
+          polyline={selectedRoute ? selectedRoute.geometry : []}
+          polylineColor={colors.primaryGreen}
+        />
+      </View>
 
       <View style={styles.sheet}>
         {error ? <ErrorBanner message={error} /> : null}

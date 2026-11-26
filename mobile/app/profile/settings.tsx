@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Alert, SafeAreaView, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
+import { ServerConfigPanel } from '@/components/ServerConfigPanel';
 import { Card, ErrorBanner, PrimaryButton } from '@/design-system/components';
 import { colors, spacing, typography } from '@/design-system/tokens';
 import { paathaiApi } from '@/services/paathaiApi';
@@ -72,6 +73,8 @@ export default function SettingsScreen() {
           </View>
           <PrimaryButton label="Save Privacy Preferences" onPress={handleSave} loading={saving} />
         </Card>
+
+        <ServerConfigPanel />
 
         <Card style={styles.card}>
           <Text style={styles.title}>Data Rights (DPDP Act)</Text>

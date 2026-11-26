@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useQuery } from '@tanstack/react-query';
-import MapView, { Marker, Polyline } from 'react-native-maps';
+import { PaathaiMap } from '@/components/PaathaiMap';
 import { Card, ErrorBanner, PrimaryButton, StatusBadge } from '@/design-system/components';
 import { APP_CONFIG, TRANSPORT_MODE_LABELS } from '@/constants/config';
 import { colors, radii, spacing, typography } from '@/design-system/tokens';
@@ -66,25 +66,15 @@ export default function RouteResultsScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         {origin && destination ? (
           <View style={styles.mapContainer}>
-            <MapView
-              style={styles.map}
-              initialRegion={{
-                latitude: origin.latitude,
-                longitude: origin.longitude,
-                latitudeDelta: 0.05,
-                longitudeDelta: 0.05,
-              }}
-            >
-              <Marker coordinate={{ latitude: origin.latitude, longitude: origin.longitude }} title="Origin" />
-              <Marker coordinate={{ latitude: destination.latitude, longitude: destination.longitude }} title="Destination" pinColor={colors.primaryGreen} />
-              {firstAlt ? (
-                <Polyline
-                  coordinates={firstAlt.geometry.map(([lat, lng]) => ({ latitude: lat, longitude: lng }))}
-                  strokeColor={colors.primaryGreen}
-                  strokeWidth={4}
-                />
-              ) : null}
-            </MapView>
+            <PaathaiMap
+              center={{ latitude: origin.latitude, longitude: origin.longitude }}
+              markers={[
+                { id: 'origin', latitude: origin.latitude, longitude: origin.longitude, title: 'Origin', color: colors.navyBlue },
+                { id: 'dest', latitude: destination.latitude, longitude: destination.longitude, title: 'Destination', color: colors.primaryGreen },
+              ]}
+              polyline={firstAlt ? firstAlt.geometry : []}
+              polylineColor={colors.primaryGreen}
+            />
           </View>
         ) : null}
 
