@@ -27,7 +27,9 @@
         "POST_NOTIFICATIONS",
         "CAMERA",
         "READ_MEDIA_IMAGES",
-        "INTERNET"
+        "INTERNET",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "plugins": [
@@ -59,7 +61,11 @@
     "extra": {
       "router": {
         "origin": false
+      },
+      "eas": {
+        "projectId": "e20ed4da-6a3d-40b1-b8b4-cd5a005bfcc3"
       }
-    }
+    },
+    "owner": "arpitiitian05"
   }
 }
