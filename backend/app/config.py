@@ -6,9 +6,12 @@ load_dotenv()
 
 
 def _normalize_database_url(raw: str) -> str:
-    if raw.startswith("postgres://"):
-        return raw.replace("postgres://", "postgresql://", 1)
-    return raw
+    cleaned = (raw or "").strip()
+    if not cleaned:
+        return "sqlite:///paathai_dev.db"
+    if cleaned.startswith("postgres://"):
+        return cleaned.replace("postgres://", "postgresql://", 1)
+    return cleaned
 
 
 @dataclass
@@ -21,7 +24,10 @@ class Config:
     FLASK_ENV: str = os.getenv("FLASK_ENV", "development")
     DEMO_MODE: bool = os.getenv("DEMO_MODE", "false").lower() == "true"
     LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
-    CORS_ORIGINS: str = os.getenv("CORS_ORIGINS", "http://localhost:5173,http://localhost:8081,http://localhost:19006")
+    CORS_ORIGINS: str = os.getenv(
+        "CORS_ORIGINS",
+        "*" if os.getenv("FLASK_ENV", "development") == "production" else "http://localhost:5173,http://localhost:8081,http://localhost:19006",
+    )
 
     # Supabase
     SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")

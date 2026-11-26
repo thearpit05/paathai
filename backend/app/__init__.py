@@ -17,8 +17,12 @@ def create_app(config_object=Config) -> Flask:
     configure_logging(app.config.get("LOG_LEVEL", "INFO"))
     os.makedirs(app.instance_path, exist_ok=True)
 
-    cors_origins = [o.strip() for o in app.config.get("CORS_ORIGINS", "*").split(",") if o.strip()]
-    CORS(app, resources={r"/api/*": {"origins": cors_origins}})
+    raw_origins = (app.config.get("CORS_ORIGINS") or "*").strip()
+    if raw_origins == "*":
+        cors_value = "*"
+    else:
+        cors_value = [o.strip() for o in raw_origins.split(",") if o.strip()] or "*"
+    CORS(app, resources={r"/api/*": {"origins": cors_value}})
 
     db.init_app(app)
     register_request_context(app)
@@ -75,7 +79,11 @@ def create_app(config_object=Config) -> Flask:
         return api_error("An unexpected internal error occurred", status_code=500, code="internal_error")
 
     with app.app_context():
+        from sqlalchemy.exc import IntegrityError
         db.create_all()
-        ensure_reference_data()
+        try:
+            ensure_reference_data()
+        except IntegrityError:
+            db.session.rollback()
 
     return app

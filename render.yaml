@@ -5,9 +5,11 @@ services:
     rootDir: backend
     plan: free
     buildCommand: pip install -r requirements.txt
-    startCommand: gunicorn -w 2 -b 0.0.0.0:$PORT "app:create_app()"
+    startCommand: gunicorn -w 1 --threads 4 -b 0.0.0.0:$PORT run:app
     healthCheckPath: /api/v1/health
     envVars:
+      - key: PYTHON_VERSION
+        value: "3.11.8"
       - key: FLASK_ENV
         value: production
       - key: ALLOW_LOCAL_AUTH
@@ -21,7 +23,7 @@ services:
       - key: CORS_ORIGINS
         value: "*"
       - key: DATABASE_URL
-        sync: false
+        value: sqlite:///paathai_dev.db
 
   - type: web
     name: paathai-admin
