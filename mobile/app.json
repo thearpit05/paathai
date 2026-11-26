@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "PAATHAI",
+    "slug": "paathai",
+    "version": "1.0.0-beta.1",
+    "orientation": "portrait",
+    "scheme": "paathai",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "backgroundColor": "#123D30",
+      "resizeMode": "contain"
+    },
+    "android": {
+      "package": "com.paathai.mobile",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "backgroundColor": "#123D30"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "POST_NOTIFICATIONS",
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "PAATHAI uses your location during active trips and SOS safety sharing so trusted contacts can see live journey status.",
+          "locationWhenInUsePermission": "PAATHAI uses your location to find nearby routes, hazards, and calculate sustainable travel metrics."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1EA363"
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      }
+    }
+  }
+}
