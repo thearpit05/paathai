@@ -57,6 +57,8 @@ export default function RootLayout() {
           <Stack.Screen name="crowd" />
           <Stack.Screen name="rewards" />
           <Stack.Screen name="profile" />
+          <Stack.Screen name="assistant" />
+          <Stack.Screen name="budget" />
         </Stack>
       </AuthGuard>
     </QueryClientProvider>

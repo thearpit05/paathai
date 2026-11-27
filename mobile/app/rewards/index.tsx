@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { SafeAreaView, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, ErrorBanner, PrimaryButton, StatusBadge } from '@/design-system/components';
 import { colors, spacing, typography } from '@/design-system/tokens';
@@ -7,6 +8,7 @@ import { paathaiApi } from '@/services/paathaiApi';
 import { useAuthStore } from '@/store/authStore';
 
 export default function RewardsScreen() {
+  const router = useRouter();
   const qc = useQueryClient();
   const refreshProfile = useAuthStore((s) => s.refreshProfile);
   const [message, setMessage] = useState<string | null>(null);
@@ -40,6 +42,12 @@ export default function RewardsScreen() {
           <Text style={styles.heroValue}>{balance} pts</Text>
           <Text style={styles.heroNote}>Backed by an immutable, transactionally validated ledger.</Text>
         </Card>
+
+        <PrimaryButton
+          label="View Green Mobility Challenges"
+          variant="secondary"
+          onPress={() => router.push('/rewards/challenges')}
+        />
 
         {message ? <Text style={styles.successBanner}>{message}</Text> : null}
         {error ? <ErrorBanner message={error} /> : null}

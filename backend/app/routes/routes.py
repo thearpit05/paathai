@@ -1,10 +1,11 @@
-from flask import Blueprint, current_app, request
+from flask import Blueprint, current_app, g, request
 from pydantic import BaseModel, Field, ValidationError
 from app.common.geo import is_valid_coordinate
 from app.common.rate_limit import rate_limit
 from app.common.responses import api_error, api_response
+from app.extensions import db
 from app.middleware.auth import require_auth
-from app.models import EmissionFactor
+from app.models import EmissionFactor, UserPreference
 from app.routes.eco_engine import calculate_environmental_impact
 from app.routes.providers import NominatimGeocoder, OSRMRoutingProvider, ProviderUnavailableError
 from app.routes.safety_engine import score_route_safety
@@ -13,6 +14,14 @@ routes_bp = Blueprint("routes", __name__, url_prefix="/api/v1/routes")
 
 VALID_MODES = {"walking", "cycling", "public_transit", "two_wheeler", "car"}
 
+# Documented average Indian urban fuel cost benchmarks (estimate only; transit fares NOT fabricated)
+ESTIMATED_FUEL_INR_PER_KM = {
+    "walking": 0.0,
+    "cycling": 0.0,
+    "two_wheeler": 2.4,
+    "car": 8.5,
+}
+
 
 class RouteSearchSchema(BaseModel):
     origin_lat: float
@@ -20,6 +29,11 @@ class RouteSearchSchema(BaseModel):
     dest_lat: float
     dest_lng: float
     modes: list[str] = Field(default_factory=lambda: ["walking", "cycling", "public_transit"])
+    avoid_stairs: bool | None = None
+    wheelchair_friendly: bool | None = None
+    prefer_accessible_transit: bool | None = None
+    prefer_footpaths: bool | None = None
+    reduce_walking: bool | None = None
 
 
 class RouteSafetyRequestSchema(BaseModel):
@@ -40,6 +54,87 @@ def _get_router() -> OSRMRoutingProvider:
         user_agent=current_app.config["GEOCODING_USER_AGENT"],
         timeout=current_app.config["EXTERNAL_HTTP_TIMEOUT_SECONDS"],
     )
+
+
+def _estimate_route_cost(mode: str, distance_km: float) -> dict:
+    if mode in ("walking", "cycling"):
+        return {
+            "estimated_inr": 0.0,
+            "is_estimate": False,
+            "data_available": True,
+            "note": "Zero direct fuel/fare cost.",
+        }
+    if mode == "public_transit":
+        return {
+            "estimated_inr": None,
+            "is_estimate": False,
+            "data_available": False,
+            "note": "Live transit fare data unavailable; varies by city & operator.",
+        }
+    rate = ESTIMATED_FUEL_INR_PER_KM.get(mode)
+    return {
+        "estimated_inr": round(distance_km * rate, 1) if rate is not None else None,
+        "is_estimate": True,
+        "data_available": rate is not None,
+        "note": f"Approximate fuel benchmark (~INR {rate}/km); excludes tolls/parking.",
+    }
+
+
+def _accessibility_assessment(mode: str, distance_km: float, prefs: dict) -> dict:
+    requested = [k for k, v in prefs.items() if v]
+    if not requested:
+        return {
+            "status": "not_requested",
+            "data_available": False,
+            "message": "No accessibility constraints active.",
+        }
+    warnings = []
+    if prefs.get("reduce_walking") and mode == "walking" and distance_km > 1.5:
+        warnings.append("Walking distance exceeds 1.5 km.")
+    return {
+        "status": "data_unavailable",
+        "data_available": False,
+        "requested_preferences": requested,
+        "warnings": warnings,
+        "message": "Accessibility data unavailable from OSRM road graph (step/curb/ramp metadata not verified).",
+    }
+
+
+def _classify_alternatives(alternatives: list[dict]) -> list[dict]:
+    if not alternatives:
+        return alternatives
+    fastest_id = min(alternatives, key=lambda a: a["duration_min"])["id"]
+    safest_id = max(alternatives, key=lambda a: (a["safety"]["safety_score"] or 0.0, -a["duration_min"]))["id"]
+    greenest_id = max(alternatives, key=lambda a: (a["environmental_impact"]["estimated_co2_saved_kg"], -a["duration_min"]))["id"]
+    cheapest_candidates = [a for a in alternatives if a["cost_estimate"]["estimated_inr"] is not None]
+    cheapest_id = min(cheapest_candidates, key=lambda a: a["cost_estimate"]["estimated_inr"])["id"] if cheapest_candidates else None
+
+    # Balanced score combining normalized duration, safety, and CO2 saved
+    max_dur = max(a["duration_min"] for a in alternatives) or 1.0
+    max_co2 = max(a["environmental_impact"]["estimated_co2_saved_kg"] for a in alternatives) or 1.0
+    balanced_id = max(
+        alternatives,
+        key=lambda a: (
+            (1.0 - (a["duration_min"] / max_dur)) * 0.35
+            + ((a["safety"]["safety_score"] or 50.0) / 100.0) * 0.35
+            + (a["environmental_impact"]["estimated_co2_saved_kg"] / max_co2) * 0.30
+        ),
+    )["id"]
+
+    for alt in alternatives:
+        tags = []
+        if alt["id"] == fastest_id:
+            tags.append("fastest")
+        if alt["id"] == safest_id:
+            tags.append("safest")
+        if alt["id"] == cheapest_id:
+            tags.append("cheapest")
+        if alt["id"] == greenest_id:
+            tags.append("greenest")
+        if alt["id"] == balanced_id:
+            tags.append("balanced")
+        alt["recommended_categories"] = tags
+    return alternatives
 
 
 @routes_bp.get("/geocode")
@@ -115,6 +210,15 @@ def search_routes():
     if not modes:
         return api_error("Provide at least one valid transport mode", 422, "invalid_modes")
 
+    user_pref = db.session.get(UserPreference, g.user_id)
+    access_prefs = {
+        "avoid_stairs": body.avoid_stairs if body.avoid_stairs is not None else bool(user_pref and user_pref.avoid_stairs),
+        "wheelchair_friendly": body.wheelchair_friendly if body.wheelchair_friendly is not None else bool(user_pref and user_pref.wheelchair_friendly),
+        "prefer_accessible_transit": body.prefer_accessible_transit if body.prefer_accessible_transit is not None else bool(user_pref and user_pref.prefer_accessible_transit),
+        "prefer_footpaths": body.prefer_footpaths if body.prefer_footpaths is not None else bool(user_pref and user_pref.prefer_footpaths),
+        "reduce_walking": body.reduce_walking if body.reduce_walking is not None else bool(user_pref and user_pref.reduce_walking),
+    }
+
     router = _get_router()
     alternatives = []
     warnings = []
@@ -129,6 +233,11 @@ def search_routes():
         for opt in options:
             eco = calculate_environmental_impact(mode, opt.distance_km)
             safety = score_route_safety(opt.geometry)
+            cost = _estimate_route_cost(mode, opt.distance_km)
+            accessibility = _accessibility_assessment(mode, opt.distance_km, access_prefs)
+            route_warnings = list(accessibility.get("warnings", []))
+            if safety.get("nearby_verified_incidents", 0) > 0:
+                route_warnings.append(f"{safety['nearby_verified_incidents']} verified hazard(s) along corridor.")
             alternatives.append(
                 {
                     "id": opt.id,
@@ -140,6 +249,10 @@ def search_routes():
                     "summary": opt.summary,
                     "environmental_impact": eco,
                     "safety": safety,
+                    "cost_estimate": cost,
+                    "accessibility": accessibility,
+                    "route_warnings": route_warnings,
+                    "recommended_categories": [],
                 }
             )
 
@@ -151,6 +264,7 @@ def search_routes():
             details={"mode_errors": warnings},
         )
 
+    _classify_alternatives(alternatives)
     return api_response(
         {"alternatives": alternatives, "warnings": warnings},
         message="Route alternatives retrieved",

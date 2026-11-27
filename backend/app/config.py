@@ -41,12 +41,14 @@ class Config:
     LOCAL_JWT_SECRET: str = os.getenv("LOCAL_JWT_SECRET", "paathai-local-dev-jwt-secret-key-min-32-chars")
     JWT_EXPIRY_SECONDS: int = int(os.getenv("JWT_EXPIRY_SECONDS", "86400"))
 
-    # External Mapping / Routing
+    # External Mapping / Routing / Places
     ROUTING_PROVIDER: str = os.getenv("ROUTING_PROVIDER", "osrm")
     OSRM_BASE_URL: str = os.getenv("OSRM_BASE_URL", "https://router.project-osrm.org")
-    GEOCODING_PROVIDER: str = os.getenv("GEOCODING_PROVIDER", "nominatim")
+    GEOCODING_PROVIDER: str = os.getenv("GEOCODING_PROVIDER", "photon")
+    PHOTON_BASE_URL: str = os.getenv("PHOTON_BASE_URL", "https://photon.komoot.io")
     NOMINATIM_BASE_URL: str = os.getenv("NOMINATIM_BASE_URL", "https://nominatim.openstreetmap.org")
-    GEOCODING_USER_AGENT: str = os.getenv("GEOCODING_USER_AGENT", "PAATHAI-Beta/1.0")
+    OVERPASS_BASE_URL: str = os.getenv("OVERPASS_BASE_URL", "https://overpass-api.de/api/interpreter")
+    GEOCODING_USER_AGENT: str = os.getenv("GEOCODING_USER_AGENT", "PAATHAI-Beta/1.1")
     EXTERNAL_HTTP_TIMEOUT_SECONDS: int = int(os.getenv("EXTERNAL_HTTP_TIMEOUT_SECONDS", "8"))
 
     # Notifications

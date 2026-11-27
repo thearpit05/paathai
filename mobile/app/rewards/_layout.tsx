@@ -11,6 +11,7 @@ export default function RewardsLayout() {
       }}
     >
       <Stack.Screen name="index" options={{ title: 'Eco Rewards' }} />
+      <Stack.Screen name="challenges" options={{ title: 'Green Mobility Challenges' }} />
     </Stack>
   );
 }

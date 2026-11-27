@@ -42,6 +42,14 @@ class ReportCreateSchema(BaseModel):
     description: str = Field(min_length=5, max_length=600)
     latitude: float
     longitude: float
+    ai_suggested_category: str | None = None
+    ai_confidence: float | None = Field(default=None, ge=0.0, le=1.0)
+    ai_user_confirmed: bool = False
+
+
+class DraftClassifySchema(BaseModel):
+    description: str = Field(default="", max_length=600)
+    image_hint: str | None = Field(default=None, max_length=120)
 
 
 class VoteSchema(BaseModel):
@@ -62,6 +70,9 @@ def _serialize_report(r: HazardReport) -> dict:
         "is_verified": r.verification_status == "verified",
         "confirmations_count": r.confirmations_count,
         "disputes_count": r.disputes_count,
+        "ai_suggested_category": r.ai_suggested_category,
+        "ai_confidence": r.ai_confidence,
+        "ai_user_confirmed": r.ai_user_confirmed,
         "images": [{"id": i.id, "storage_path": i.storage_path, "mime_type": i.mime_type} for i in imgs],
         "expires_at": r.expires_at.isoformat(),
         "created_at": r.created_at.isoformat(),
@@ -177,6 +188,9 @@ def create_report():
         latitude=body.latitude,
         longitude=body.longitude,
         verification_status="pending",
+        ai_suggested_category=body.ai_suggested_category,
+        ai_confidence=body.ai_confidence,
+        ai_user_confirmed=body.ai_user_confirmed,
         expires_at=now + timedelta(hours=expiry_hours),
     )
     db.session.add(report)
@@ -237,3 +251,41 @@ def vote_report(report_id: str):
 
     db.session.commit()
     return api_response(_serialize_report(report), message="Community feedback recorded")
+
+
+@crowd_bp.post("/classify-draft")
+@require_auth
+def classify_report_draft():
+    """Suggests hazard category/severity from draft text or image metadata; user confirmation required."""
+    try:
+        body = DraftClassifySchema.model_validate(request.get_json(silent=True) or {})
+    except ValidationError as exc:
+        return api_error("Invalid draft classification request", 422, "validation_error", exc.errors())
+
+    text = f"{body.description} {body.image_hint or ''}".lower()
+    rules = [
+        ("waterlogging", ("water", "flood", "drain", "puddle", "rain", "jal")),
+        ("pothole", ("pothole", "crater", "pit", "gadda", "broken road", "damage")),
+        ("poor_lighting", ("dark", "light", "lamp", "andhera", "streetlight")),
+        ("construction", ("construction", "barricade", "digging", "metro work", "repair")),
+        ("traffic_congestion", ("traffic", "jam", "blocked", "obstruction", "congestion")),
+        ("accident", ("accident", "crash", "collision", "injured")),
+        ("unsafe_road", ("unsafe", "slippery", "missing rail", "landslide")),
+    ]
+    suggested = "other"
+    confidence = 0.45
+    for cat, kws in rules:
+        if any(k in text for k in kws):
+            suggested = cat
+            confidence = 0.78
+            break
+    sev = "high" if any(w in text for w in ("accident", "deep", "dark", "flood", "blocked", "severe")) else "medium"
+    return api_response(
+        {
+            "suggested_category": suggested,
+            "suggested_severity": sev,
+            "confidence": confidence,
+            "requires_user_confirmation": True,
+            "note": "AI suggestion is assistive only. Please confirm or adjust before submitting.",
+        }
+    )

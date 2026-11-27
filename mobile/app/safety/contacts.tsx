@@ -5,13 +5,21 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { Card, EmptyState, ErrorBanner, FormInput, PrimaryButton, StatusBadge } from '@/design-system/components';
 import { colors, spacing, typography } from '@/design-system/tokens';
+import { cacheTrustedContacts } from '@/services/offlineStore';
 import { paathaiApi } from '@/services/paathaiApi';
 import { trustedContactSchema } from '@/validation/schemas';
 
 export default function TrustedContactsScreen() {
   const qc = useQueryClient();
   const [serverError, setServerError] = useState<string | null>(null);
-  const contactsQuery = useQuery({ queryKey: ['trusted-contacts'], queryFn: paathaiApi.listContacts });
+  const contactsQuery = useQuery({
+    queryKey: ['trusted-contacts'],
+    queryFn: async () => {
+      const list = await paathaiApi.listContacts();
+      await cacheTrustedContacts(list).catch(() => {});
+      return list;
+    },
+  });
 
   const { control, handleSubmit, reset, formState: { errors } } = useForm({
     resolver: zodResolver(trustedContactSchema),

@@ -6,6 +6,7 @@ from app.extensions import db
 from app.middleware.auth import require_admin
 from app.models import (
     AuditLog,
+    EnvironmentalMetric,
     HazardReport,
     HazardVerification,
     ModerationAction,
@@ -89,6 +90,29 @@ def admin_analytics():
         or 0
     )
     redemptions_count = RewardRedemption.query.count()
+    total_co2_saved = (
+        db.session.query(db.func.coalesce(db.func.sum(EnvironmentalMetric.estimated_co2_saved_kg), 0.0))
+        .scalar()
+        or 0.0
+    )
+    ai_assisted_reports = HazardReport.query.filter(HazardReport.ai_user_confirmed.is_(True)).count()
+
+    mode_rows = (
+        db.session.query(Trip.transport_mode, db.func.count(Trip.id))
+        .filter(Trip.status == "completed")
+        .group_by(Trip.transport_mode)
+        .all()
+    )
+    hazard_rows = (
+        db.session.query(HazardReport.category, db.func.count(HazardReport.id))
+        .group_by(HazardReport.category)
+        .all()
+    )
+    sos_rows = (
+        db.session.query(SosIncident.status, db.func.count(SosIncident.id))
+        .group_by(SosIncident.status)
+        .all()
+    )
 
     return api_response(
         {
@@ -99,9 +123,14 @@ def admin_analytics():
             "total_reports": total_reports,
             "pending_reports": pending_reports,
             "verified_reports": verified_reports,
+            "ai_assisted_reports": ai_assisted_reports,
             "active_sos_incidents": active_sos,
             "total_points_awarded": int(points_awarded),
             "rewards_redeemed": redemptions_count,
+            "total_co2_saved_kg": round(float(total_co2_saved), 3),
+            "mode_breakdown": {m: c for m, c in mode_rows},
+            "hazard_categories": {cat: c for cat, c in hazard_rows},
+            "sos_by_status": {st: c for st, c in sos_rows},
             "service_health": "healthy",
         }
     )

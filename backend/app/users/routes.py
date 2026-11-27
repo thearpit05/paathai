@@ -33,6 +33,11 @@ class PreferencesSchema(BaseModel):
     prioritize_low_carbon: bool | None = None
     avoid_poor_lighting: bool | None = None
     distance_unit: str | None = Field(default=None, pattern="^(km|mi)$")
+    avoid_stairs: bool | None = None
+    wheelchair_friendly: bool | None = None
+    prefer_accessible_transit: bool | None = None
+    prefer_footpaths: bool | None = None
+    reduce_walking: bool | None = None
 
 
 class PrivacySchema(BaseModel):
@@ -82,6 +87,11 @@ def get_me():
                 "prioritize_low_carbon": prefs.prioritize_low_carbon,
                 "avoid_poor_lighting": prefs.avoid_poor_lighting,
                 "distance_unit": prefs.distance_unit,
+                "avoid_stairs": prefs.avoid_stairs,
+                "wheelchair_friendly": prefs.wheelchair_friendly,
+                "prefer_accessible_transit": prefs.prefer_accessible_transit,
+                "prefer_footpaths": prefs.prefer_footpaths,
+                "reduce_walking": prefs.reduce_walking,
             },
             "privacy": {
                 "leaderboard_opt_in": privacy.leaderboard_opt_in,
@@ -133,6 +143,11 @@ def get_preferences():
             "prioritize_low_carbon": prefs.prioritize_low_carbon,
             "avoid_poor_lighting": prefs.avoid_poor_lighting,
             "distance_unit": prefs.distance_unit,
+            "avoid_stairs": prefs.avoid_stairs,
+            "wheelchair_friendly": prefs.wheelchair_friendly,
+            "prefer_accessible_transit": prefs.prefer_accessible_transit,
+            "prefer_footpaths": prefs.prefer_footpaths,
+            "reduce_walking": prefs.reduce_walking,
         }
     )
 
@@ -152,14 +167,20 @@ def update_preferences():
         if not filtered:
             return api_error("Select at least one valid transport mode", 422, "invalid_modes")
         prefs.preferred_modes = filtered
-    if body.prioritize_safety is not None:
-        prefs.prioritize_safety = body.prioritize_safety
-    if body.prioritize_low_carbon is not None:
-        prefs.prioritize_low_carbon = body.prioritize_low_carbon
-    if body.avoid_poor_lighting is not None:
-        prefs.avoid_poor_lighting = body.avoid_poor_lighting
-    if body.distance_unit is not None:
-        prefs.distance_unit = body.distance_unit
+    for attr in (
+        "prioritize_safety",
+        "prioritize_low_carbon",
+        "avoid_poor_lighting",
+        "distance_unit",
+        "avoid_stairs",
+        "wheelchair_friendly",
+        "prefer_accessible_transit",
+        "prefer_footpaths",
+        "reduce_walking",
+    ):
+        val = getattr(body, attr)
+        if val is not None:
+            setattr(prefs, attr, val)
     db.session.commit()
     return api_response(
         {
@@ -168,6 +189,11 @@ def update_preferences():
             "prioritize_low_carbon": prefs.prioritize_low_carbon,
             "avoid_poor_lighting": prefs.avoid_poor_lighting,
             "distance_unit": prefs.distance_unit,
+            "avoid_stairs": prefs.avoid_stairs,
+            "wheelchair_friendly": prefs.wheelchair_friendly,
+            "prefer_accessible_transit": prefs.prefer_accessible_transit,
+            "prefer_footpaths": prefs.prefer_footpaths,
+            "reduce_walking": prefs.reduce_walking,
         },
         message="Preferences updated",
     )

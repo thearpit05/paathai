@@ -4,7 +4,7 @@ from flask_cors import CORS
 from werkzeug.exceptions import HTTPException
 from app.common.logging import configure_logging
 from app.common.responses import api_error, api_response
-from app.common.seed import ensure_reference_data
+from app.common.seed import ensure_reference_data, ensure_v1_1_columns
 from app.config import Config
 from app.extensions import db
 from app.middleware.request_context import register_request_context
@@ -40,6 +40,12 @@ def create_app(config_object=Config) -> Flask:
     from app.analytics.routes import analytics_bp
     from app.notifications.routes import notifications_bp
     from app.admin.routes import admin_bp
+    from app.locations.routes import locations_bp
+    from app.places.routes import places_bp
+    from app.sync.routes import sync_bp
+    from app.assistant.routes import assistant_bp
+    from app.budget.routes import budget_bp
+    from app.challenges.routes import challenges_bp
 
     for bp in (
         auth_bp,
@@ -54,6 +60,12 @@ def create_app(config_object=Config) -> Flask:
         analytics_bp,
         notifications_bp,
         admin_bp,
+        locations_bp,
+        places_bp,
+        sync_bp,
+        assistant_bp,
+        budget_bp,
+        challenges_bp,
     ):
         app.register_blueprint(bp)
 
@@ -80,6 +92,7 @@ def create_app(config_object=Config) -> Flask:
 
     with app.app_context():
         from sqlalchemy.exc import IntegrityError
+        ensure_v1_1_columns()
         db.create_all()
         try:
             ensure_reference_data()

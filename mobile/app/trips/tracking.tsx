@@ -5,9 +5,11 @@ import * as Location from 'expo-location';
 import { PaathaiMap } from '@/components/PaathaiMap';
 import { Card, ErrorBanner, PrimaryButton, StatusBadge } from '@/design-system/components';
 import { colors, radii, spacing, typography } from '@/design-system/tokens';
+import { cacheLastTrip, enqueueOfflineEvent } from '@/services/offlineStore';
 import { paathaiApi } from '@/services/paathaiApi';
 import { useAuthStore } from '@/store/authStore';
 import { useTripStore } from '@/store/tripStore';
+import { GuardianAlert } from '@/types/api';
 
 export default function RideTrackingScreen() {
   const router = useRouter();
@@ -18,13 +20,37 @@ export default function RideTrackingScreen() {
   );
   const [distanceKm, setDistanceKm] = useState(0);
   const [shareToken, setShareToken] = useState<string | null>(null);
+  const [guardianAlerts, setGuardianAlerts] = useState<GuardianAlert[]>([]);
+  const [etaLabel, setEtaLabel] = useState<string | null>(null);
+  const [offlineNotice, setOfflineNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [completing, setCompleting] = useState(false);
 
   useEffect(() => {
     if (!activeTrip) return;
+    cacheLastTrip(activeTrip).catch(() => {});
     let sub: Location.LocationSubscription | null = null;
     let cancelled = false;
+
+    const runGuardianCheck = async (lat: number, lng: number) => {
+      try {
+        const gRes = await paathaiApi.evaluateGuardian({
+          trip_id: activeTrip.id,
+          current_lat: lat,
+          current_lng: lng,
+        });
+        if (!cancelled) {
+          setGuardianAlerts((gRes.alerts || []).filter((a) => !a.confirmed_safe));
+          if (gRes.eta_iso) {
+            setEtaLabel(new Date(gRes.eta_iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+          }
+        }
+      } catch {
+        // Offline or transient error
+      }
+    };
+
+    runGuardianCheck(activeTrip.origin_lat, activeTrip.origin_lng);
 
     (async () => {
       const { status } = await Location.requestForegroundPermissionsAsync();
@@ -48,8 +74,15 @@ export default function RideTrackingScreen() {
               },
             ]);
             setDistanceKm(res.actual_distance_km);
+            setOfflineNotice(null);
+            await runGuardianCheck(pt.latitude, pt.longitude);
           } catch {
-            // Keep local UI responsive on transient network drops
+            setOfflineNotice('Connection lost — caching checkpoints locally for sync.');
+            await enqueueOfflineEvent('trip_event', {
+              trip_id: activeTrip.id,
+              event_type: 'offline_gps_checkpoint',
+              meta: pt,
+            }).catch(() => {});
           }
         }
       );
@@ -60,6 +93,18 @@ export default function RideTrackingScreen() {
       sub?.remove();
     };
   }, [activeTrip]);
+
+  const handleGuardianResponse = async (alertId: string, response: 'safe' | 'escalate') => {
+    try {
+      const res = await paathaiApi.checkInGuardian(alertId, response);
+      setGuardianAlerts((prev) => prev.filter((a) => a.id !== alertId));
+      if (response === 'escalate' && res.notice) {
+        setError(res.notice);
+      }
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to send check-in');
+    }
+  };
 
   const handleShareJourney = async () => {
     if (!activeTrip) return;
@@ -100,6 +145,8 @@ export default function RideTrackingScreen() {
     );
   }
 
+  const activeAlert = guardianAlerts[0];
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.map}>
@@ -120,26 +167,46 @@ export default function RideTrackingScreen() {
 
       <View style={styles.sheet}>
         {error ? <ErrorBanner message={error} /> : null}
+        {offlineNotice ? <Text style={styles.offlineBanner}>{offlineNotice}</Text> : null}
+
+        {activeAlert ? (
+          <Card style={styles.guardianCard}>
+            <StatusBadge label="JOURNEY GUARDIAN CHECK-IN" tone="yellow" />
+            <Text style={styles.guardianText}>{activeAlert.message}</Text>
+            <View style={styles.actions}>
+              <View style={{ flex: 1 }}>
+                <PrimaryButton label="I'm Safe" onPress={() => handleGuardianResponse(activeAlert.id, 'safe')} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <PrimaryButton label="Need Help" variant="danger" onPress={() => handleGuardianResponse(activeAlert.id, 'escalate')} />
+              </View>
+            </View>
+          </Card>
+        ) : null}
+
         <Card style={styles.card}>
           <View style={styles.rowBetween}>
             <StatusBadge label="GPS TRACKING ACTIVE" tone="green" />
-            <Text style={styles.mode}>{activeTrip.transport_mode.replace('_', ' ').toUpperCase()}</Text>
+            <Text style={styles.mode}>
+              {activeTrip.transport_mode.replace('_', ' ').toUpperCase()} {etaLabel ? `• ETA ${etaLabel}` : ''}
+            </Text>
           </View>
           <Text style={styles.statText}>
             Tracked: {distanceKm.toFixed(2)} km / Planned: {activeTrip.planned_distance_km} km
           </Text>
-          {shareToken ? (
-            <Text style={styles.shareText}>Live Share Token: {shareToken}</Text>
-          ) : null}
+          {shareToken ? <Text style={styles.shareText}>Live Share Token: {shareToken}</Text> : null}
           <View style={styles.actions}>
             <View style={{ flex: 1 }}>
               <PrimaryButton label="Share Live" variant="secondary" onPress={handleShareJourney} />
             </View>
             <View style={{ flex: 1 }}>
+              <PrimaryButton label="Guardian" variant="outline" onPress={() => router.push('/safety/guardian')} />
+            </View>
+            <View style={{ flex: 1 }}>
               <PrimaryButton label="SOS" variant="danger" onPress={() => router.push('/safety/sos')} />
             </View>
           </View>
-          <PrimaryButton label="End & Validate Trip" onPress={handleComplete} loading={completing} />
+          <PrimaryButton label="Confirm Safe Arrival & End Trip" onPress={handleComplete} loading={completing} />
         </Card>
       </View>
     </SafeAreaView>
@@ -150,7 +217,10 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   empty: { flex: 1, justifyContent: 'center', padding: spacing.xl, gap: spacing.lg },
   map: { flex: 1 },
-  sheet: { padding: spacing.md, backgroundColor: colors.background },
+  sheet: { padding: spacing.md, backgroundColor: colors.background, gap: spacing.sm },
+  offlineBanner: { backgroundColor: colors.softYellow, color: colors.warning, padding: 8, borderRadius: 8, fontSize: 12, fontWeight: '700' },
+  guardianCard: { backgroundColor: colors.softYellow, borderColor: colors.warning, gap: spacing.sm },
+  guardianText: { fontSize: 13, fontWeight: '600', color: colors.primaryText },
   card: { gap: spacing.sm, borderRadius: radii.xl },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { ...typography.h2, color: colors.primaryText, textAlign: 'center' },

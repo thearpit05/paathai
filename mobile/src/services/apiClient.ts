@@ -131,6 +131,14 @@ export async function apiRequest<T>(
   const fetchWithTimeout = async (bearer: string | null) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 35000);
+    const externalSignal = rest.signal;
+    if (externalSignal) {
+      if (externalSignal.aborted) {
+        controller.abort();
+      } else {
+        externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+      }
+    }
     try {
       return await fetch(`${baseUrl}${path}`, {
         ...rest,
@@ -138,6 +146,9 @@ export async function apiRequest<T>(
         signal: controller.signal,
       });
     } catch (err: unknown) {
+      if (externalSignal?.aborted) {
+        throw new ApiError('Request cancelled', 0, 'aborted');
+      }
       if (err instanceof Error && err.name === 'AbortError') {
         throw new ApiError('Server request timed out. Free cloud servers can take ~30s to wake up; please retry.', 504, 'timeout');
       }

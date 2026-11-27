@@ -57,6 +57,11 @@ class UserPreference(db.Model):
     prioritize_low_carbon: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     avoid_poor_lighting: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     distance_unit: Mapped[str] = mapped_column(String(10), nullable=False, default="km")
+    avoid_stairs: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    wheelchair_friendly: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    prefer_accessible_transit: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    prefer_footpaths: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    reduce_walking: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
 
 
@@ -115,6 +120,10 @@ class SavedLocation(db.Model):
     latitude: Mapped[float] = mapped_column(Float, nullable=False)
     longitude: Mapped[float] = mapped_column(Float, nullable=False)
     category: Mapped[str] = mapped_column(String(30), nullable=False, default="custom")
+    place_type: Mapped[str] = mapped_column(String(40), nullable=False, default="general")
+    locality: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    is_favourite: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
 
@@ -235,6 +244,10 @@ class JourneyAlert(db.Model):
     severity: Mapped[str] = mapped_column(String(20), nullable=False, default="medium")
     message: Mapped[str] = mapped_column(Text, nullable=False)
     acknowledged: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    requires_check_in: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    user_confirmed_safe_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    dedupe_key: Mapped[str | None] = mapped_column(String(120), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
 
 
@@ -251,6 +264,9 @@ class HazardReport(db.Model):
     verification_status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending", index=True)
     confirmations_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     disputes_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    ai_suggested_category: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    ai_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ai_user_confirmed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
@@ -446,3 +462,97 @@ class ModerationAction(db.Model):
     action: Mapped[str] = mapped_column(String(30), nullable=False)
     reason: Mapped[str] = mapped_column(Text, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class UserRecentSearch(db.Model):
+    __tablename__ = "user_recent_searches"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    query_text: Mapped[str] = mapped_column(String(200), nullable=False)
+    display_name: Mapped[str] = mapped_column(String(255), nullable=False)
+    locality: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    place_type: Mapped[str] = mapped_column(String(40), nullable=False, default="general")
+    latitude: Mapped[float] = mapped_column(Float, nullable=False)
+    longitude: Mapped[float] = mapped_column(Float, nullable=False)
+    searched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class JourneyGuardianSetting(db.Model):
+    __tablename__ = "journey_guardian_settings"
+
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    monitor_route_deviation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    monitor_long_stops: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    monitor_arrival_delay: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    stop_threshold_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=10)
+    delay_threshold_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=15)
+    require_check_in_before_escalation: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    escalate_to_trusted_contacts: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class TravelBudget(db.Model):
+    __tablename__ = "travel_budgets"
+
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="CASCADE"), primary_key=True)
+    period: Mapped[str] = mapped_column(String(20), nullable=False, default="monthly")
+    budget_inr: Mapped[float] = mapped_column(Float, nullable=False, default=2000.0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+
+class TravelExpense(db.Model):
+    __tablename__ = "travel_expenses"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    trip_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("trips.id", ondelete="SET NULL"), nullable=True)
+    category: Mapped[str] = mapped_column(String(30), nullable=False)
+    description: Mapped[str] = mapped_column(String(200), nullable=False)
+    estimated_cost_inr: Mapped[float | None] = mapped_column(Float, nullable=True)
+    actual_cost_inr: Mapped[float] = mapped_column(Float, nullable=False)
+    incurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class OfflineSyncEvent(db.Model):
+    __tablename__ = "offline_sync_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False, index=True)
+    client_event_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="synced")
+    result_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+    __table_args__ = (UniqueConstraint("user_id", "client_event_id", name="uq_offline_sync_client_event"),)
+
+
+class MobilityChallenge(db.Model):
+    __tablename__ = "mobility_challenges"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    code: Mapped[str] = mapped_column(String(60), unique=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    challenge_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    target_value: Mapped[float] = mapped_column(Float, nullable=False)
+    reward_points: Mapped[int] = mapped_column(Integer, nullable=False)
+    duration_days: Mapped[int] = mapped_column(Integer, nullable=False, default=7)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+
+
+class ChallengeParticipant(db.Model):
+    __tablename__ = "challenge_participants"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_uuid)
+    challenge_id: Mapped[str] = mapped_column(String(36), ForeignKey("mobility_challenges.id", ondelete="CASCADE"), nullable=False)
+    user_id: Mapped[str] = mapped_column(String(36), ForeignKey("profiles.id", ondelete="CASCADE"), nullable=False)
+    joined_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utcnow)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    reward_claimed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (UniqueConstraint("challenge_id", "user_id", name="uq_challenge_participant"),)

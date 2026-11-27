@@ -7,9 +7,14 @@ import {
   Bell,
   Compass,
   Gift,
+  Hospital,
   Leaf,
+  Mic,
   Navigation,
   ShieldAlert,
+  Trophy,
+  Wallet,
+  WifiOff,
 } from 'lucide-react-native';
 import { Card, ErrorBanner, PrimaryButton, StatusBadge } from '@/design-system/components';
 import { colors, radii, spacing, typography } from '@/design-system/tokens';
@@ -57,10 +62,10 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.heroBanner}>
-          <StatusBadge label="BETA v1.0 • LIVE MOBILITY LAYER" tone="green" />
+          <StatusBadge label="v1.1 • SMART MOBILITY & GUARDIAN" tone="green" />
           <Text style={styles.heroTitle}>Where are you travelling today?</Text>
           <Text style={styles.heroSubtitle}>
-            Compare real routes, view community road reports, and track verified CO2 savings.
+            Predictive destination search, intelligent route comparison, Journey Guardian & eco challenges.
           </Text>
           <PrimaryButton
             label="Plan Your Trip"
@@ -73,25 +78,45 @@ export default function HomeScreen() {
         ) : null}
 
         <View style={styles.quickGrid}>
+          <Pressable style={styles.quickCard} onPress={() => router.push('/safety/places')}>
+            <Hospital size={22} color={colors.danger} />
+            <Text style={styles.quickTitle}>Safe Places</Text>
+            <Text style={styles.quickSub}>Hospitals & police</Text>
+          </Pressable>
+          <Pressable style={styles.quickCard} onPress={() => router.push('/assistant')}>
+            <Mic size={22} color={colors.primaryGreen} />
+            <Text style={styles.quickTitle}>AI Assistant</Text>
+            <Text style={styles.quickSub}>Hindi & English</Text>
+          </Pressable>
           <Pressable style={styles.quickCard} onPress={() => router.push('/crowd')}>
             <AlertTriangle size={22} color={colors.warning} />
             <Text style={styles.quickTitle}>Crowd Insights</Text>
             <Text style={styles.quickSub}>{reportsQuery.data?.length ?? 0} active reports</Text>
+          </Pressable>
+          <Pressable style={styles.quickCard} onPress={() => router.push('/rewards/challenges')}>
+            <Trophy size={22} color={colors.primaryGreen} />
+            <Text style={styles.quickTitle}>Eco Challenges</Text>
+            <Text style={styles.quickSub}>Streaks & goals</Text>
+          </Pressable>
+          <Pressable style={styles.quickCard} onPress={() => router.push('/budget')}>
+            <Wallet size={22} color={colors.navyBlue} />
+            <Text style={styles.quickTitle}>Travel Budget</Text>
+            <Text style={styles.quickSub}>Expenses & fares</Text>
+          </Pressable>
+          <Pressable style={styles.quickCard} onPress={() => router.push('/safety/offline')}>
+            <WifiOff size={22} color={colors.darkForestGreen} />
+            <Text style={styles.quickTitle}>Offline SOS</Text>
+            <Text style={styles.quickSub}>Cached & sync</Text>
           </Pressable>
           <Pressable style={styles.quickCard} onPress={() => router.push('/rewards')}>
             <Gift size={22} color={colors.primaryGreen} />
             <Text style={styles.quickTitle}>Eco Rewards</Text>
             <Text style={styles.quickSub}>{user?.points_balance ?? 0} pts</Text>
           </Pressable>
-          <Pressable style={styles.quickCard} onPress={() => router.push('/safety/contacts')}>
+          <Pressable style={styles.quickCard} onPress={() => router.push('/safety/guardian')}>
             <ShieldAlert size={22} color={colors.navyBlue} />
-            <Text style={styles.quickTitle}>Trusted Circle</Text>
-            <Text style={styles.quickSub}>Manage contacts</Text>
-          </Pressable>
-          <Pressable style={styles.quickCard} onPress={() => router.push('/trips/saved-routes')}>
-            <Compass size={22} color={colors.darkForestGreen} />
-            <Text style={styles.quickTitle}>Saved Routes</Text>
-            <Text style={styles.quickSub}>Quick commutes</Text>
+            <Text style={styles.quickTitle}>Guardian Mode</Text>
+            <Text style={styles.quickSub}>Trip check-ins</Text>
           </Pressable>
         </View>
 

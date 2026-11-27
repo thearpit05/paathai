@@ -20,6 +20,8 @@ export default function CrowdInsightsScreen() {
   const [severity, setSeverity] = useState<'low' | 'medium' | 'high'>('medium');
   const [description, setDescription] = useState('');
   const [imageUri, setImageUri] = useState<string | undefined>(undefined);
+  const [aiDraft, setAiDraft] = useState<{ suggested_category: string; suggested_severity: 'low' | 'medium' | 'high'; confidence: number; note: string } | null>(null);
+  const [aiConfirmed, setAiConfirmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const reportsQuery = useQuery({
@@ -61,6 +63,20 @@ export default function CrowdInsightsScreen() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['crowd-reports'] }),
     onError: (err: unknown) => setError(err instanceof Error ? err.message : 'Unable to vote'),
   });
+
+  const handleAiSuggest = async () => {
+    setError(null);
+    try {
+      const suggestion = await paathaiApi.classifyHazardDraft({
+        description: description.trim(),
+        image_hint: imageUri ? 'photo_attached' : undefined,
+      });
+      setAiDraft(suggestion);
+      setAiConfirmed(false);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Unable to classify draft');
+    }
+  };
 
   const pickImage = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -130,6 +146,29 @@ export default function CrowdInsightsScreen() {
               variant="outline"
               onPress={pickImage}
             />
+            <PrimaryButton
+              label="Suggest Category (AI Draft)"
+              variant="secondary"
+              onPress={handleAiSuggest}
+              disabled={description.trim().length < 3 && !imageUri}
+            />
+            {aiDraft ? (
+              <View style={{ backgroundColor: colors.lightBlue, padding: 10, borderRadius: 10, gap: 6 }}>
+                <Text style={{ fontSize: 12, fontWeight: '700', color: colors.navyBlue }}>
+                  AI Suggestion: {HAZARD_CATEGORY_LABELS[aiDraft.suggested_category] || aiDraft.suggested_category} ({aiDraft.suggested_severity.toUpperCase()}) • Confidence {Math.round(aiDraft.confidence * 100)}%
+                </Text>
+                <Text style={{ fontSize: 11, color: colors.navyBlue }}>{aiDraft.note}</Text>
+                <PrimaryButton
+                  label={aiConfirmed ? 'Confirmed AI Suggestion' : 'Confirm & Apply Suggestion'}
+                  variant={aiConfirmed ? 'primary' : 'outline'}
+                  onPress={() => {
+                    setCategory(aiDraft.suggested_category);
+                    setSeverity(aiDraft.suggested_severity);
+                    setAiConfirmed(true);
+                  }}
+                />
+              </View>
+            ) : null}
             <PrimaryButton
               label="Submit Report"
               onPress={() => submitMutation.mutate()}

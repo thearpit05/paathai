@@ -11,9 +11,14 @@ interface AnalyticsData {
   total_reports: number;
   pending_reports: number;
   verified_reports: number;
+  ai_assisted_reports?: number;
   active_sos_incidents: number;
   total_points_awarded: number;
   rewards_redeemed: number;
+  total_co2_saved_kg?: number;
+  mode_breakdown?: Record<string, number>;
+  hazard_categories?: Record<string, number>;
+  sos_by_status?: Record<string, number>;
   service_health: string;
 }
 
@@ -194,7 +199,11 @@ export default function App() {
             {Object.entries(analytics).map(([k, v]) => (
               <div key={k} style={cardStyle}>
                 <div style={{ fontSize: 12, color: '#758179', textTransform: 'uppercase', fontWeight: 700 }}>{k.replace(/_/g, ' ')}</div>
-                <div style={{ fontSize: 26, fontWeight: 800, color: '#123D30', marginTop: 6 }}>{String(v)}</div>
+                <div style={{ fontSize: typeof v === 'object' ? 14 : 26, fontWeight: 800, color: '#123D30', marginTop: 6 }}>
+                  {typeof v === 'object' && v !== null
+                    ? Object.entries(v).map(([sk, sv]) => `${sk}: ${sv}`).join(' • ') || 'None yet'
+                    : String(v)}
+                </div>
               </div>
             ))}
           </div>

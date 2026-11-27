@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, View, ViewStyle } from 'react-native';
-import { WebView } from 'react-native-webview';
+import { WebView, WebViewMessageEvent } from 'react-native-webview';
 
 export interface MapMarkerItem {
   id: string;
@@ -17,6 +17,7 @@ interface PaathaiMapProps {
   markers?: MapMarkerItem[];
   polyline?: [number, number][];
   polylineColor?: string;
+  onMapPress?: (coords: { latitude: number; longitude: number }) => void;
   style?: ViewStyle;
 }
 
@@ -31,6 +32,7 @@ export function PaathaiMap({
   markers = [],
   polyline = [],
   polylineColor = '#1EA363',
+  onMapPress,
   style,
 }: PaathaiMapProps) {
   const html = useMemo(() => {
@@ -40,6 +42,7 @@ export function PaathaiMap({
       markers,
       polyline,
       polylineColor,
+      interactiveTap: Boolean(onMapPress),
     });
 
     return `<!DOCTYPE html>
@@ -66,7 +69,7 @@ export function PaathaiMap({
 
       var bounds = [];
       if (Array.isArray(cfg.polyline) && cfg.polyline.length > 1) {
-        var line = L.polyline(cfg.polyline, { color: cfg.polylineColor || '#1EA363', weight: 5, opacity: 0.9 }).addTo(map);
+        L.polyline(cfg.polyline, { color: cfg.polylineColor || '#1EA363', weight: 5, opacity: 0.9 }).addTo(map);
         bounds = bounds.concat(cfg.polyline);
       }
       if (Array.isArray(cfg.markers)) {
@@ -87,11 +90,34 @@ export function PaathaiMap({
       if (bounds.length > 1) {
         map.fitBounds(bounds, { padding: [24, 24] });
       }
+      if (cfg.interactiveTap) {
+        map.on('click', function(e) {
+          if (window.ReactNativeWebView) {
+            window.ReactNativeWebView.postMessage(JSON.stringify({
+              type: 'mapPress',
+              latitude: e.latlng.lat,
+              longitude: e.latlng.lng
+            }));
+          }
+        });
+      }
     })();
   </script>
 </body>
 </html>`;
-  }, [center, zoom, markers, polyline, polylineColor]);
+  }, [center, zoom, markers, polyline, polylineColor, onMapPress]);
+
+  const handleMessage = (event: WebViewMessageEvent) => {
+    if (!onMapPress) return;
+    try {
+      const msg = JSON.parse(event.nativeEvent.data);
+      if (msg?.type === 'mapPress' && typeof msg.latitude === 'number' && typeof msg.longitude === 'number') {
+        onMapPress({ latitude: msg.latitude, longitude: msg.longitude });
+      }
+    } catch {
+      // Ignore malformed messages
+    }
+  };
 
   return (
     <View style={[styles.container, style]}>
@@ -102,6 +128,7 @@ export function PaathaiMap({
         javaScriptEnabled
         domStorageEnabled
         scrollEnabled={false}
+        onMessage={handleMessage}
       />
     </View>
   );

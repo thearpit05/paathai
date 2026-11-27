@@ -26,6 +26,11 @@ export interface UserPreferences {
   prioritize_low_carbon: boolean;
   avoid_poor_lighting: boolean;
   distance_unit: 'km' | 'mi';
+  avoid_stairs?: boolean;
+  wheelchair_friendly?: boolean;
+  prefer_accessible_transit?: boolean;
+  prefer_footpaths?: boolean;
+  reduce_walking?: boolean;
 }
 
 export interface UserPrivacy {
@@ -37,11 +42,16 @@ export interface UserPrivacy {
 }
 
 export interface GeocodedPlace {
+  id?: string;
   display_name: string;
+  locality?: string | null;
+  city?: string | null;
   latitude: number;
   longitude: number;
   place_type?: string | null;
-  provider: string;
+  distance_km?: number | null;
+  source?: string;
+  provider?: string;
 }
 
 export interface RouteAlternative {
@@ -52,6 +62,21 @@ export interface RouteAlternative {
   geometry: [number, number][];
   provider: string;
   summary: string;
+  recommended_categories?: ('fastest' | 'safest' | 'cheapest' | 'greenest' | 'balanced')[];
+  route_warnings?: string[];
+  cost_estimate?: {
+    estimated_inr: number | null;
+    is_estimate: boolean;
+    data_available: boolean;
+    note: string;
+  };
+  accessibility?: {
+    status: string;
+    data_available: boolean;
+    requested_preferences?: string[];
+    warnings?: string[];
+    message: string;
+  };
   environmental_impact: {
     distance_km: number;
     estimated_co2_kg: number;
@@ -179,4 +204,68 @@ export interface LeaderboardEntry {
   eco_points: number;
   badge_count: number;
   is_current_user: boolean;
+}
+
+export interface SafePlace {
+  id: string;
+  name: string;
+  category: string;
+  latitude: number;
+  longitude: number;
+  distance_km: number;
+  address?: string | null;
+  phone?: string | null;
+  opening_hours: string;
+  hours_verified: boolean;
+  is_24_7: boolean;
+  source: string;
+}
+
+export interface GuardianSettings {
+  enabled: boolean;
+  monitor_route_deviation: boolean;
+  monitor_long_stops: boolean;
+  monitor_arrival_delay: boolean;
+  stop_threshold_minutes: number;
+  delay_threshold_minutes: number;
+  require_check_in_before_escalation: boolean;
+  escalate_to_trusted_contacts: boolean;
+}
+
+export interface GuardianAlert {
+  id: string;
+  alert_type: string;
+  severity: string;
+  message: string;
+  acknowledged: boolean;
+  requires_check_in: boolean;
+  confirmed_safe: boolean;
+  escalated: boolean;
+  created_at: string;
+}
+
+export interface TravelExpense {
+  id: string;
+  trip_id?: string | null;
+  category: 'fuel' | 'public_transit' | 'toll' | 'parking' | 'other';
+  description: string;
+  estimated_cost_inr?: number | null;
+  actual_cost_inr: number;
+  incurred_at: string;
+}
+
+export interface MobilityChallengeItem {
+  id: string;
+  code: string;
+  title: string;
+  description: string;
+  challenge_type: string;
+  target_value: number;
+  reward_points: number;
+  duration_days: number;
+  joined: boolean;
+  progress_value: number;
+  progress_pct: number;
+  eligible_to_claim: boolean;
+  claimed: boolean;
 }

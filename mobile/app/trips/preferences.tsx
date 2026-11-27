@@ -19,6 +19,11 @@ export default function TransportPreferencesScreen() {
   const [prioritizeSafety, setPrioritizeSafety] = useState(preferences?.prioritize_safety ?? true);
   const [prioritizeLowCarbon, setPrioritizeLowCarbon] = useState(preferences?.prioritize_low_carbon ?? true);
   const [avoidPoorLighting, setAvoidPoorLighting] = useState(preferences?.avoid_poor_lighting ?? true);
+  const [avoidStairs, setAvoidStairs] = useState(preferences?.avoid_stairs ?? false);
+  const [wheelchairFriendly, setWheelchairFriendly] = useState(preferences?.wheelchair_friendly ?? false);
+  const [preferAccessibleTransit, setPreferAccessibleTransit] = useState(preferences?.prefer_accessible_transit ?? false);
+  const [preferFootpaths, setPreferFootpaths] = useState(preferences?.prefer_footpaths ?? false);
+  const [reduceWalking, setReduceWalking] = useState(preferences?.reduce_walking ?? false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,6 +42,11 @@ export default function TransportPreferencesScreen() {
         prioritize_safety: prioritizeSafety,
         prioritize_low_carbon: prioritizeLowCarbon,
         avoid_poor_lighting: avoidPoorLighting,
+        avoid_stairs: avoidStairs,
+        wheelchair_friendly: wheelchairFriendly,
+        prefer_accessible_transit: preferAccessibleTransit,
+        prefer_footpaths: preferFootpaths,
+        reduce_walking: reduceWalking,
       });
       await refreshProfile();
       router.back();
@@ -84,6 +94,33 @@ export default function TransportPreferencesScreen() {
           <View style={styles.switchRow}>
             <Text style={styles.label}>Flag Poorly Lit Roads</Text>
             <Switch value={avoidPoorLighting} onValueChange={setAvoidPoorLighting} trackColor={{ true: colors.primaryGreen }} />
+          </View>
+        </Card>
+
+        <Card style={styles.card}>
+          <Text style={styles.title}>Accessibility Preferences</Text>
+          <Text style={{ ...typography.caption, color: colors.secondaryText }}>
+            When map accessibility metadata is missing, PAATHAI clearly displays data availability instead of guessing.
+          </Text>
+          <View style={styles.switchRow}>
+            <Text style={styles.label}>Avoid Stairs</Text>
+            <Switch value={avoidStairs} onValueChange={setAvoidStairs} trackColor={{ true: colors.primaryGreen }} />
+          </View>
+          <View style={styles.switchRow}>
+            <Text style={styles.label}>Wheelchair-Friendly Routes</Text>
+            <Switch value={wheelchairFriendly} onValueChange={setWheelchairFriendly} trackColor={{ true: colors.primaryGreen }} />
+          </View>
+          <View style={styles.switchRow}>
+            <Text style={styles.label}>Prefer Accessible Public Transit</Text>
+            <Switch value={preferAccessibleTransit} onValueChange={setPreferAccessibleTransit} trackColor={{ true: colors.primaryGreen }} />
+          </View>
+          <View style={styles.switchRow}>
+            <Text style={styles.label}>Prefer Better Footpath Coverage</Text>
+            <Switch value={preferFootpaths} onValueChange={setPreferFootpaths} trackColor={{ true: colors.primaryGreen }} />
+          </View>
+          <View style={styles.switchRow}>
+            <Text style={styles.label}>Reduce Difficult Walking Sections</Text>
+            <Switch value={reduceWalking} onValueChange={setReduceWalking} trackColor={{ true: colors.primaryGreen }} />
           </View>
         </Card>
 

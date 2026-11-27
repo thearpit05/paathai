@@ -1,12 +1,17 @@
 import { apiRequest } from './apiClient';
 import {
   GeocodedPlace,
+  GuardianAlert,
+  GuardianSettings,
   HazardReport,
   LeaderboardEntry,
+  MobilityChallengeItem,
   RewardItem,
   RouteAlternative,
+  SafePlace,
   SosIncident,
   TransportMode,
+  TravelExpense,
   TripRecord,
   TrustedContact,
   UserPreferences,
@@ -271,5 +276,158 @@ export const paathaiApi = {
   listNotifications: () =>
     apiRequest<{ id: string; category: string; title: string; body: string; is_read: boolean; created_at: string }[]>(
       '/notifications'
+    ),
+
+  // v1.1 Locations Autocomplete, Favourites & Recents
+  autocompleteLocations: (
+    params: { q: string; lat?: number; lon?: number; lang?: string },
+    signal?: AbortSignal
+  ) => {
+    const qs = new URLSearchParams({ q: params.q, limit: '8', lang: params.lang || 'en' });
+    if (params.lat !== undefined && params.lon !== undefined) {
+      qs.set('lat', String(params.lat));
+      qs.set('lon', String(params.lon));
+    }
+    return apiRequest<{ query: string; suggestions: GeocodedPlace[]; provider_warning?: string | null }>(
+      `/locations/autocomplete?${qs.toString()}`,
+      { signal }
+    );
+  },
+
+  reverseGeocodeLocation: (lat: number, lon: number) =>
+    apiRequest<GeocodedPlace>(`/locations/reverse-geocode?lat=${lat}&lon=${lon}`),
+
+  getRecentSearches: () => apiRequest<GeocodedPlace[]>('/locations/recent'),
+
+  recordRecentSearch: (payload: {
+    query_text: string;
+    display_name: string;
+    locality?: string | null;
+    city?: string | null;
+    place_type?: string | null;
+    latitude: number;
+    longitude: number;
+  }) => apiRequest('/locations/recent', { method: 'POST', body: JSON.stringify(payload) }),
+
+  listFavourites: () =>
+    apiRequest<
+      {
+        id: string;
+        label: string;
+        address: string;
+        latitude: number;
+        longitude: number;
+        category: string;
+        place_type: string;
+      }[]
+    >('/locations/favourites'),
+
+  addFavourite: (payload: {
+    label: string;
+    address: string;
+    latitude: number;
+    longitude: number;
+    category?: 'home' | 'work' | 'campus' | 'custom';
+    place_type?: string;
+    locality?: string | null;
+    city?: string | null;
+  }) => apiRequest('/locations/favourites', { method: 'POST', body: JSON.stringify(payload) }),
+
+  deleteFavourite: (id: string) =>
+    apiRequest(`/locations/favourites/${id}`, { method: 'DELETE' }),
+
+  // v1.1 Nearby Safe Places
+  getNearbySafePlaces: (lat: number, lon: number, category = 'all', radiusM = 3000) =>
+    apiRequest<{ places: SafePlace[]; source: string; fetched_at: string }>(
+      `/places/nearby?lat=${lat}&lon=${lon}&category=${category}&radius_m=${radiusM}`
+    ),
+
+  // v1.1 Journey Guardian
+  getGuardianSettings: () => apiRequest<GuardianSettings>('/safety/guardian/settings'),
+
+  updateGuardianSettings: (payload: Partial<GuardianSettings>) =>
+    apiRequest<GuardianSettings>('/safety/guardian/settings', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+
+  evaluateGuardian: (payload: { trip_id: string; current_lat?: number; current_lng?: number }) =>
+    apiRequest<{ guardian_enabled: boolean; eta_iso: string; elapsed_minutes?: number; alerts: GuardianAlert[] }>(
+      '/safety/guardian/evaluate',
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+
+  checkInGuardian: (alertId: string, response: 'safe' | 'escalate') =>
+    apiRequest<{ alert_id: string; status: string; notice?: string }>('/safety/guardian/check-in', {
+      method: 'POST',
+      body: JSON.stringify({ alert_id: alertId, response }),
+    }),
+
+  // v1.1 Offline Batch Sync
+  syncOfflineBatch: (
+    events: { client_event_id: string; event_type: 'hazard_report' | 'trip_event' | 'expense'; payload: Record<string, unknown> }[]
+  ) =>
+    apiRequest<{ results: { client_event_id: string; status: string; result_id?: string | null }[] }>(
+      '/sync/batch',
+      { method: 'POST', body: JSON.stringify({ events }) }
+    ),
+
+  // v1.1 AI Voice Assistant
+  interpretAssistant: (payload: { utterance: string; language?: 'auto' | 'en' | 'hi'; current_lat?: number; current_lng?: number }) =>
+    apiRequest<{
+      intent: string;
+      requires_confirmation: boolean;
+      auto_triggered_sos?: boolean;
+      reply: string;
+      speech_text: string;
+      action: Record<string, any> | null;
+    }>('/assistant/interpret', { method: 'POST', body: JSON.stringify(payload) }),
+
+  // v1.1 Travel Budget & Expenses
+  getBudget: () =>
+    apiRequest<{
+      period: 'weekly' | 'monthly';
+      budget_inr: number;
+      active_period_spent_inr: number;
+      remaining_inr: number;
+      weekly: { actual_inr: number; estimated_inr: number };
+      monthly: { actual_inr: number; estimated_inr: number };
+    }>('/budget'),
+
+  updateBudget: (payload: { period: 'weekly' | 'monthly'; budget_inr: number }) =>
+    apiRequest('/budget', { method: 'PUT', body: JSON.stringify(payload) }),
+
+  listExpenses: () => apiRequest<TravelExpense[]>('/expenses'),
+
+  createExpense: (payload: {
+    trip_id?: string;
+    category: 'fuel' | 'public_transit' | 'toll' | 'parking' | 'other';
+    description: string;
+    estimated_cost_inr?: number;
+    actual_cost_inr: number;
+  }) => apiRequest<TravelExpense>('/expenses', { method: 'POST', body: JSON.stringify(payload) }),
+
+  deleteExpense: (id: string) => apiRequest(`/expenses/${id}`, { method: 'DELETE' }),
+
+  // v1.1 Road AI Draft Classification
+  classifyHazardDraft: (payload: { description: string; image_hint?: string }) =>
+    apiRequest<{
+      suggested_category: string;
+      suggested_severity: 'low' | 'medium' | 'high';
+      confidence: number;
+      requires_user_confirmation: boolean;
+      note: string;
+    }>('/reports/classify-draft', { method: 'POST', body: JSON.stringify(payload) }),
+
+  // v1.1 Green Mobility Challenges
+  listChallenges: () => apiRequest<MobilityChallengeItem[]>('/challenges'),
+
+  joinChallenge: (id: string) =>
+    apiRequest<{ joined: boolean }>(`/challenges/${id}/join`, { method: 'POST' }),
+
+  claimChallenge: (id: string) =>
+    apiRequest<{ claimed: boolean; points_awarded: number; points_balance: number }>(
+      `/challenges/${id}/claim`,
+      { method: 'POST' }
     ),
 };
