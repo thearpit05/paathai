@@ -235,6 +235,9 @@ def list_admin_reports():
                 "verification_status": r.verification_status,
                 "confirmations_count": r.confirmations_count,
                 "disputes_count": r.disputes_count,
+                "ai_suggested_category": r.ai_suggested_category,
+                "ai_confidence": r.ai_confidence,
+                "ai_user_confirmed": r.ai_user_confirmed,
                 "created_at": r.created_at.isoformat(),
             }
             for r in rows
